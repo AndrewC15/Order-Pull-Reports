@@ -1,0 +1,79 @@
+SELECT
+    o.order_id AS "Order Id",
+    o.order_key AS "Order Key",
+    o.ebsco_order_number AS "EBSCO Order Number",
+    o.order_number_sequence AS "Order Number Seq",
+    o.date_order_placed AS "Date Order Placed",
+    o.order_start_date AS "Order Start Date",
+    o.order_expiration_date  AS "Order Expire Date",
+    o.product_key AS "Product Key",
+    o.legacy_invoice_number as "Legacy Invoice Number",
+    ep.product_name AS "Product Name",
+    ep.print_issn as "Print ISSN",
+    ep.online_issn as "Online ISSN",   
+
+    es.secondary_customer_profile ->> 'satellite_office_code' AS "Satellite Office Code",
+    LEFT(ec.account_number, 2) AS "Office",
+    ec.account_number AS "Account Number",
+    ec.account_number ||
+        CASE
+            WHEN es.suffix IS NULL THEN ''
+            ELSE '-' || LPAD(es.suffix::text, 2, '0')
+        END AS "Full Account Number",
+    es.suffix AS "Suffix",
+    ec.account_name AS "Account Name",
+    o.vendor_order_cycle_status_code AS "Vendor Order Cycle Status Code",
+    o.vendor_key AS "Vendor Key",
+    o.order_status_code,
+    evend.vendor_name AS "Vendor Name",
+    evg.vendor_group_code AS "Vendor Group Code",
+    evg.vendor_group_name AS "Vendor Group Name",
+    o.customer_currency_code                    AS "Customer Currency Code",
+    o.customer_currency_retail_net              AS "Retail Net- Customer Currency",
+    o.customer_currency_total_cost              AS "Cost- Customer Currency",
+    o.customer_currency_service_charge          AS "Service Charge- Customer Currency",
+    o.publisher_currency_code                   AS "Publisher Currency Code",
+    o.publisher_currency_retail_net             AS "Retail Net- Publisher Currency",
+    o.publisher_currency_total_cost             AS "Cost- Publisher Currency",
+    o.publisher_currency_service_charge         AS "Service Charge- Publisher Currency",
+    o.usd_equivalent_retail_net                 AS "Retail Net- USD",
+    o.usd_equivalent_total_cost                 AS "Cost- USD",
+    o.usd_equivalent_service_charge             AS "Service Charge- USD", 
+    o.usd_equivalent_total_retail               AS "Retail Total- USD",
+    o.customer_currency_total_retail            AS "Retail Total- Customer Currency",
+    o.usd_equivalent_retail                     AS "Retail- USD",
+    o.customer_currency_retail                  AS "Retail- Customer Currency",
+    o.usd_retail_tax_amount                     AS "Retail Tax- USD",  
+    o.customer_currency_retail_tax_amount       AS "Retail Tax- Customer Currency",
+    o.order_quantity                            AS "Order Quantity"
+
+FROM app.orders o
+LEFT JOIN external.suffixes es
+    ON o.suffix_id = es.suffix_id
+   AND NOT es.is_deleted
+LEFT JOIN external.customers ec
+    ON o.customer_id = ec.customer_id
+   AND NOT ec.is_deleted
+LEFT JOIN external.vendors evend
+    ON o.vendor_key = evend.vendor_key
+   AND evend.is_latest = TRUE
+LEFT JOIN external.vendor_groups evg
+    ON evend.vendor_group_key = evg.vendor_group_key
+LEFT JOIN external.products ep
+    ON ep.product_key = o.product_key
+   AND NOT ep.is_deleted
+   AND ep.is_latest
+
+WHERE ec.account_number IN (
+'TO18670',
+'TO35631',
+'TO48619',
+'TO59108',
+'TO20900',
+'TO35247',
+'TO60190',
+'TO84156',
+'TO39613',
+'TO21480')
+AND
+o.date_order_placed BETWEEN '2025-07-01' AND '2025-12-31'
