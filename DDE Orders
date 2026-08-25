@@ -1,0 +1,151 @@
+SELECT
+    LEFT(ec.account_number, 2) AS "Office",
+    ec.account_number AS "Account Number",
+    ec.account_number ||
+        CASE
+            WHEN es.suffix IS NULL THEN ''
+            ELSE '-' || LPAD(es.suffix::text, 2, '0')
+        END AS "Full Account Number",
+    es.suffix AS "Suffix",
+        ec.account_name AS "Customer Name",
+    o.order_id AS "Order Id",
+    o.order_key AS "Order Key",
+    o.ebsco_order_number AS "EBSCO Order Number",
+    o.order_number_sequence AS "Order Number Seq",
+    ig.invoice_group_type "Invoice Group Type",
+    lot.order_type_name            AS "Order Type",
+    o.date_order_placed AS "Date Order Placed",
+    o.legacy_invoice_number as "Legacy Invoice Number",
+    eci.invoice_number::text as "Customer Invoice Number",
+
+(ot.legacy_customer_invoice->>'invoice_date')::date AS "Legacy Invoice Date",
+eci.invoice_date as "Customer Invoice Date",
+eci.process_date as "Customer Invoice Process Date",
+
+case when eci.invoice_date is not null then eci.invoice_date else (ot.legacy_customer_invoice->>'invoice_date')::date end as "Invoice Date", --- 20 sec total 55.5k
+case when eci.invoice_number::text is not null then eci.invoice_number::text else o.legacy_invoice_number::text end as "Invoice Number",
+
+
+     o.product_key AS "Product Key",
+     ep.product_name AS "Product Name",
+     ep.print_issn as "Print ISSN",
+     ep.online_issn as "Online ISSN",  
+     o.usd_equivalent_total_retail               AS "Order Retail Total- USD"
+     
+
+
+
+    -- esuf.billing_address->>'addressee' as "Billing Addressee",
+    -- esuf.billing_address->>'attention' as "Billing Attention",
+    -- esuf.billing_address->>'address1' as "Billing Address 1",
+    -- esuf.billing_address->>'address2' as "Billing Address 2",
+    -- esuf.billing_address->>'city' as "Billing City",
+    -- esuf.billing_address->>'state_province' as "Billing State / Province",
+    -- esuf.billing_address->>'country_code' as "Billing Country Code",
+    -- esuf.billing_address->>'postal_code' as "Billing Postal Code",
+    -- o.customer_purchase_order as "PO #", 
+    -- o.product_key AS "Product Key",
+    -- ep.product_name AS "Product Name",
+    -- ep.print_issn as "Print ISSN",
+    -- ep.online_issn as "Online ISSN",  
+    -- o.usd_equivalent_total_retail               AS "Retail Total- USD"
+
+
+
+
+
+
+    -- o.order_id AS "Order Id",
+    -- o.order_key AS "Order Key",
+    -- o.ebsco_order_number AS "EBSCO Order Number",
+    -- o.order_number_sequence AS "Order Number Seq",
+    -- o.date_order_placed AS "Date Order Placed",
+    -- o.order_start_date AS "Order Start Date",
+    -- o.order_expiration_date  AS "Order Expire Date",
+    -- o.product_key AS "Product Key",
+    -- o.legacy_invoice_number as "Legacy Invoice Number",
+    -- ep.product_name AS "Product Name",
+    -- ep.print_issn as "Print ISSN",
+    -- ep.online_issn as "Online ISSN",   
+
+    -- es.secondary_customer_profile ->> 'satellite_office_code' AS "Satellite Office Code",
+    -- LEFT(ec.account_number, 2) AS "Office",
+    -- ec.account_number AS "Account Number",
+    -- ec.account_number ||
+    --     CASE
+    --         WHEN es.suffix IS NULL THEN ''
+    --         ELSE '-' || LPAD(es.suffix::text, 2, '0')
+    --     END AS "Full Account Number",
+    -- es.suffix AS "Suffix",
+    -- ec.account_name AS "Account Name",
+    -- o.vendor_order_cycle_status_code AS "Vendor Order Cycle Status Code",
+    -- o.vendor_key AS "Vendor Key",
+    -- o.order_status_code,
+    -- evend.vendor_name AS "Vendor Name",
+    -- evg.vendor_group_code AS "Vendor Group Code",
+    -- evg.vendor_group_name AS "Vendor Group Name",
+    -- o.customer_currency_code                    AS "Customer Currency Code",
+    -- o.customer_currency_retail_net              AS "Retail Net- Customer Currency",
+    -- o.customer_currency_total_cost              AS "Cost- Customer Currency",
+    -- o.customer_currency_service_charge          AS "Service Charge- Customer Currency",
+    -- o.publisher_currency_code                   AS "Publisher Currency Code",
+    -- o.publisher_currency_retail_net             AS "Retail Net- Publisher Currency",
+    -- o.publisher_currency_total_cost             AS "Cost- Publisher Currency",
+    -- o.publisher_currency_service_charge         AS "Service Charge- Publisher Currency",
+    -- o.usd_equivalent_retail_net                 AS "Retail Net- USD",
+    -- o.usd_equivalent_total_cost                 AS "Cost- USD",
+    -- o.usd_equivalent_service_charge             AS "Service Charge- USD", 
+    -- o.usd_equivalent_total_retail               AS "Retail Total- USD",
+    -- o.customer_currency_total_retail            AS "Retail Total- Customer Currency",
+    -- o.usd_equivalent_retail                     AS "Retail- USD",
+    -- o.customer_currency_retail                  AS "Retail- Customer Currency",
+    -- o.usd_retail_tax_amount                     AS "Retail Tax- USD",  
+    -- o.customer_currency_retail_tax_amount       AS "Retail Tax- Customer Currency",
+    -- o.order_quantity                            AS "Order Quantity"
+
+FROM app.orders o
+LEFT JOIN external.suffixes es
+    ON o.suffix_id = es.suffix_id
+   AND NOT es.is_deleted
+LEFT JOIN external.customers ec
+    ON o.customer_id = ec.customer_id
+   AND NOT ec.is_deleted
+LEFT JOIN external.vendors evend
+    ON o.vendor_key = evend.vendor_key
+   AND evend.is_latest = TRUE
+LEFT JOIN external.vendor_groups evg
+    ON evend.vendor_group_key = evg.vendor_group_key
+LEFT JOIN external.products ep
+    ON ep.product_key = o.product_key
+   AND NOT ep.is_deleted
+   AND ep.is_latest
+LEFT JOIN external.suffixes esuf 
+    ON o.suffix_id = esuf.suffix_id
+    AND not esuf.is_deleted   
+LEFT JOIN app.order_transactions ot 
+    ON ot.order_id = o.order_id
+LEFT JOIN app.customer_invoice_transactions cit
+    ON cit.order_transaction_id = ot.order_transaction_id
+LEFT JOIN  external.customer_invoices eci
+    ON eci.invoice_key = cit.invoice_key
+
+LEFT JOIN lookup.order_types lot
+  ON o.order_type_code = lot.order_type_code    
+
+LEFT JOIN  app.invoice_groups ig 
+        ON ig.invoice_group_id = o.invoice_group_id 
+
+
+LEFT JOIN  app.invoice_group_items igi
+        ON igi.invoice_group_item_id = o.invoice_group_item_id
+        AND NOT igi.is_deleted
+LEFT JOIN  app.invoice_group_item_details igid 
+        ON igi.invoice_group_item_id = igid.invoice_group_item_id
+
+
+
+
+WHERE 
+o.date_order_placed >= '2025-07-01'
+AND
+es.suffix IN ('57','65','75','78')
